@@ -72,11 +72,12 @@ void GameMenuController::set_party_abilities(
 }
 
 void GameMenuController::set_inventory_count(const std::uint16_t count) noexcept {
-    inventory_count_ = std::min<std::uint16_t>(count, 200U);
-    std::ranges::fill(inventory_slots_, static_cast<std::int16_t>(-1));
-    for (std::uint16_t index = 0U; index < inventory_count_; ++index) {
-        inventory_slots_[index] = static_cast<std::int16_t>(index);
+    base_inventory_count_ = std::min<std::uint16_t>(count, 200U);
+    std::ranges::fill(base_inventory_slots_, static_cast<std::int16_t>(-1));
+    for (std::uint16_t index = 0U; index < base_inventory_count_; ++index) {
+        base_inventory_slots_[index] = static_cast<std::int16_t>(index);
     }
+    apply_item_category();
 }
 
 void GameMenuController::set_inventory_slots(

@@ -41,7 +41,7 @@ void check_baseline_and_damage(
         inherited.magic_levels.fill(777'777);
         const auto saved_inherited = inherited;
         auto& actor = ranger.roles[1U];
-        actor.attack = 1'000'000;
+        actor.attack = 5'000'000;
         actor.attack_with_poison = 0;
         actor.magic_ids[0U] = model::MagicId{1};
         actor.magic_levels[0U] = 0;
@@ -66,8 +66,8 @@ void check_baseline_and_damage(
         OL_CHECK(enemy->id.value == 3);
         OL_CHECK(enemy->name == original_enemy->name);
         OL_CHECK(!enemy->ever_joined);
-        OL_CHECK(enemy->hp == original_enemy->hp);
-        OL_CHECK(enemy->mp == original_enemy->mp);
+        OL_CHECK(enemy->hp == original_enemy->hp + (playthrough - 1) * 999);
+        OL_CHECK(enemy->mp == original_enemy->mp + (playthrough - 1) * 999);
         OL_CHECK(enemy->maximum_hp == original_enemy->maximum_hp + (playthrough - 1) * 999);
         OL_CHECK(enemy->maximum_mp == original_enemy->maximum_mp + (playthrough - 1) * 999);
         OL_CHECK(enemy->attack == original_enemy->attack + (playthrough - 1) * 100);
@@ -91,10 +91,11 @@ void check_baseline_and_damage(
         if (!damage) {
             return;
         }
-        OL_CHECK(damage->damage > original_enemy->hp);
+        OL_CHECK(damage->damage > enemy->hp);
         OL_CHECK(enemy->hp == 0);
         OL_CHECK(damage->poison_overflow_damage == 0);
-        OL_CHECK(setup.combatants()[0U].reward_experience == damage->damage / 5 + 10 * enemy->level);
+        OL_CHECK(setup.combatants()[0U].reward_experience ==
+            std::min(damage->damage, enemy->maximum_hp) / 5 + 10 * enemy->level);
         OL_CHECK(setup.evaluate_outcome() == battle::BattleOutcome::victory);
         OL_CHECK(ranger.roles[3U] == saved_inherited);
         battle::BattleData next_data{data_root, 4};
@@ -103,7 +104,7 @@ void check_baseline_and_damage(
         const auto* next_enemy = next_setup.combatant_role(1U);
         OL_CHECK(next_enemy != nullptr);
         if (next_enemy) {
-            OL_CHECK(next_enemy->hp == original_enemy->hp);
+            OL_CHECK(next_enemy->hp == original_enemy->hp + (playthrough - 1) * 999);
             OL_CHECK(next_enemy->attack == original_enemy->attack + (playthrough - 1) * 100);
         }
     }
@@ -251,7 +252,8 @@ void check_all_battles(
                 seen[role_id] = true;
                 OL_CHECK(role != &ranger.roles[role_id]);
                 const auto& source = original.roles[role_id];
-                OL_CHECK(role->hp == source.hp && role->mp == source.mp);
+                OL_CHECK(role->hp == source.hp + (playthrough - 1) * 999 &&
+                    role->mp == source.mp + (playthrough - 1) * 999);
                 OL_CHECK(role->maximum_hp == source.maximum_hp + (playthrough - 1) * 999);
                 OL_CHECK(role->maximum_mp == source.maximum_mp + (playthrough - 1) * 999);
                 OL_CHECK(role->speed == source.speed && role->frames == source.frames);

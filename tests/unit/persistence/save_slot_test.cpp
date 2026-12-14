@@ -459,7 +459,7 @@ void check_malformed_rejection(
              PersistenceStatus::invalid_snapshot);
 
     auto invalid_ranger = baseline;
-    invalid_ranger.ranger.roles.pop_back();
+    invalid_ranger.ranger.roles.clear();
     OL_CHECK(!invalid_ranger.valid());
     OL_CHECK(openlegend::persistence::write_snapshot(files, invalid_ranger).status ==
              PersistenceStatus::invalid_snapshot);

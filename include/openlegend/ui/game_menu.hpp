@@ -245,7 +245,7 @@ private:
     GameMenuItemConfirmation item_confirmation_{GameMenuItemConfirmation::practice_reassign};
     GameMenuNotice notice_{GameMenuNotice::leave_protagonist};
     std::uint8_t status_page_{};
-    std::uint8_t status_page_count_{2U};
+    std::uint8_t status_page_count_{3U};
     std::uint8_t system_selection_{};
     std::uint16_t slot_selection_{};
     GameMenuScreen delete_return_screen_{GameMenuScreen::load_slots};

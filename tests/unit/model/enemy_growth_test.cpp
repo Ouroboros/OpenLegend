@@ -150,7 +150,7 @@ void check_boundaries() {
     invalid = baseline;
     invalid.magic_levels[9U] = -1;
     OL_CHECK(!calculate_enemy_attributes(invalid, configuration, 2));
-    for (const auto invalid_id : {-2, 93}) {
+    for (const auto invalid_id : {-2, static_cast<int>(kMaximumRecordCount)}) {
         invalid = baseline;
         invalid.magic_ids[9U] = MagicId{static_cast<std::int16_t>(invalid_id)};
         OL_CHECK(!calculate_enemy_attributes(invalid, configuration, 2));

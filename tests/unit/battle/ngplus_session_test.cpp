@@ -21,7 +21,8 @@ NODISCARD bool finish_automatic_battle(
     openlegend::battle::BattleSession& session,
     const openlegend::resource::DataRoot& data_root,
     const openlegend::battle::BattleStepResult expected = openlegend::battle::BattleStepResult::victory,
-    const bool wide_values = true) {
+    const bool wide_values = true,
+    const bool expect_wide_experience = true) {
     using namespace openlegend;
     render::IndexedFramebuffer framebuffer;
     const auto ascii = data_root.read("FONT3.E16");
@@ -102,7 +103,7 @@ NODISCARD bool finish_automatic_battle(
     OL_CHECK(damage_presented);
     OL_CHECK(settlement_presented == (expected == battle::BattleStepResult::victory));
     OL_CHECK(wide_experience_presented ==
-        (wide_values && expected == battle::BattleStepResult::victory));
+        (wide_values && expect_wide_experience && expected == battle::BattleStepResult::victory));
     OL_CHECK(maximum_damage > 0);
     if (wide_values) {
         OL_CHECK(maximum_damage > std::numeric_limits<std::int32_t>::max());
@@ -119,6 +120,9 @@ void check_session_and_persistence(
     using namespace openlegend;
     model::NewGamePlusConfiguration configuration;
     configuration.enabled = true;
+    if (playthrough >= 2) {
+        configuration.hp_cap_step = wide_messages ? 600'000'000'000 : 20'000'000'000;
+    }
     if (wide_messages) {
         configuration.battle_experience_percent_ng2 = 10'000'000;
     }
@@ -174,20 +178,28 @@ void check_session_and_persistence(
     battle::BattleSession session{data_root, ranger, random, 4, true, {}, nullptr, nullptr, nullptr,
         configuration, playthrough, &baseline.ranger};
     OL_CHECK(session.valid());
-    if (!session.valid() || !finish_automatic_battle(session, data_root)) {
+    const auto expect_wide_experience = playthrough >= 2;
+    if (!session.valid() || !finish_automatic_battle(
+            session, data_root, battle::BattleStepResult::victory, true, expect_wide_experience)) {
         OL_CHECK(false);
         return;
     }
     OL_CHECK(session.post_battle_result().has_value());
     OL_CHECK(ranger.roles[3U] == enemy_before);
     const auto& settled_actor = ranger.roles[1U];
-    OL_CHECK(settled_actor.experience > std::numeric_limits<std::int32_t>::max());
+    if (expect_wide_experience) {
+        OL_CHECK(settled_actor.experience > std::numeric_limits<std::int32_t>::max());
+    } else {
+        OL_CHECK(settled_actor.experience > 0);
+    }
     if (wide_messages) {
         OL_CHECK(settled_actor.experience >= 10'000'000'000'000'000);
     }
-    OL_CHECK(settled_actor.no_magic_count.contains(static_cast<std::int16_t>(manual_index)) &&
-        settled_actor.no_magic_count.at(static_cast<std::int16_t>(manual_index)) == 1);
-    OL_CHECK(settled_actor.item_experience == 0);
+    if (expect_wide_experience) {
+        OL_CHECK(settled_actor.no_magic_count.contains(static_cast<std::int16_t>(manual_index)) &&
+            settled_actor.no_magic_count.at(static_cast<std::int16_t>(manual_index)) == 1);
+        OL_CHECK(settled_actor.item_experience == 0);
+    }
     OL_CHECK(settled_actor.hp > std::numeric_limits<std::int32_t>::max());
     OL_CHECK(snapshot.valid_for_persistence());
     const auto directory = test::utf8_path(OPENLEGEND_TEST_OUTPUT_ROOT) / std::to_string(playthrough);
@@ -268,7 +280,8 @@ void check_ordinary_progression(
     initial.experience = *initial_experience;
     initial.hp = initial.maximum_hp = 999;
     initial.mp = initial.maximum_mp = 999;
-    initial.attack = initial.defence = initial.speed = initial.iq = 100;
+    initial.attack = initial.defence = 600;
+    initial.speed = initial.iq = 100;
     initial.hurt = initial.poison = 0;
     initial.physical_power = 100;
     initial.magic_ids.fill(model::MagicId{-1});

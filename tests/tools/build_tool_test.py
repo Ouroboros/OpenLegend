@@ -389,7 +389,7 @@ class BuildToolTest(unittest.TestCase):
             'ENVIRONMENT "OPENLEGEND_GAME_DATA_ROOT=${OPENLEGEND_GAME_DATA_ROOT}"',
             cmake,
         )
-        self.assertIn('"--data-dir=${OPENLEGEND_GAME_DATA_ROOT}"', cmake)
+        self.assertIn('WORKING_DIRECTORY "${OPENLEGEND_GAME_DATA_ROOT}"', cmake)
         self.assertIn("game_data_root()", support)
         self.assertIn("_wdupenv_s(", support)
         self.assertIn('L"OPENLEGEND_GAME_DATA_ROOT"', support)

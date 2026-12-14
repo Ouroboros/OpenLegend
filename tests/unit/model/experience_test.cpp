@@ -1,4 +1,5 @@
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -33,19 +34,40 @@ void check_original_table_and_extension() {
             OL_CHECK(model::level_for_experience(thresholds, 1, expected[index] - 1) == level - 1);
         }
     }
-    OL_CHECK(model::level_experience_requirement(thresholds, 31) == 56'500);
-    OL_CHECK(model::level_experience_requirement(thresholds, 60) == 252'250);
-    OL_CHECK(model::level_experience_requirement(thresholds, 90) == 587'500);
-    std::int64_t cumulative = thresholds.back();
-    const auto last_index = thresholds.size() - 1U;
-    std::int64_t cost = thresholds[last_index] - thresholds[last_index - 1U];
-    const auto step = cost - (thresholds[last_index - 1U] - thresholds[last_index - 2U]);
-    for (std::int64_t level = 31; level <= 10'020; ++level) {
-        cost += step;
-        cumulative += cost;
-        OL_CHECK(model::level_experience_requirement(thresholds, level) == cumulative);
+    OL_CHECK(model::level_experience_requirement(thresholds, 31) == 57'013);
+    OL_CHECK(model::level_experience_requirement(thresholds, 60) == 2'339'895);
+    OL_CHECK(model::level_experience_requirement(thresholds, 90) == 163'806'364);
+    const auto count = thresholds.size() - 1U;
+    double sum_x = 0.0;
+    double sum_y = 0.0;
+    for (std::size_t index = 1U; index <= count; ++index) {
+        sum_x += static_cast<double>(index);
+        sum_y += std::log(static_cast<double>(thresholds[index] - thresholds[index - 1U]));
     }
-    OL_CHECK(model::level_for_experience(thresholds, 1, cumulative) == 10'020);
+    const auto mean_x = sum_x / static_cast<double>(count);
+    const auto mean_y = sum_y / static_cast<double>(count);
+    double covariance = 0.0;
+    double variance = 0.0;
+    for (std::size_t index = 1U; index <= count; ++index) {
+        const auto dx = static_cast<double>(index) - mean_x;
+        const auto cost = static_cast<double>(thresholds[index] - thresholds[index - 1U]);
+        covariance += dx * (std::log(cost) - mean_y);
+        variance += dx * dx;
+    }
+    const auto ratio = std::exp(covariance / variance);
+    const auto last_cost = static_cast<double>(thresholds.back() - thresholds[thresholds.size() - 2U]);
+    std::int64_t checked_level = 30;
+    std::int64_t checked_requirement = thresholds.back();
+    for (std::int64_t level = 31; level <= 200; ++level) {
+        const auto extra = static_cast<double>(level - static_cast<std::int64_t>(thresholds.size()));
+        const auto expected_value = static_cast<std::int64_t>(std::round(
+            static_cast<double>(thresholds.back()) +
+            last_cost * ratio * (std::pow(ratio, extra) - 1.0) / (ratio - 1.0)));
+        OL_CHECK(model::level_experience_requirement(thresholds, level) == expected_value);
+        checked_level = level;
+        checked_requirement = expected_value;
+    }
+    OL_CHECK(model::level_for_experience(thresholds, 1, checked_requirement) == checked_level);
     OL_CHECK(model::level_for_experience(thresholds, 50, 0) == 50);
     const auto maximum = std::numeric_limits<std::int64_t>::max();
     OL_CHECK(!model::level_experience_requirement(thresholds, maximum).has_value());
@@ -66,7 +88,7 @@ void check_next_level_display() {
     }
     auto ranger = std::make_unique<model::RuntimeRangerState>();
     constexpr std::array<std::pair<std::int64_t, std::u8string_view>, 4> cases{{
-        {29, u8" 52000"}, {30, u8" 56500"}, {59, u8"252250"}, {89, u8"587500"}}};
+        {29, u8" 52000"}, {30, u8" 57013"}, {39, u8"155011"}, {49, u8"580705"}}};
     for (const auto& [level, text] : cases) {
         ranger->roles[0U].level = level;
         render::IndexedFramebuffer actual;
@@ -89,9 +111,9 @@ void check_next_level_display() {
 void check_derived_rules_and_invalid_inputs() {
     using namespace openlegend::model;
     constexpr std::array<std::uint16_t, 3> different{0, 10, 30};
-    OL_CHECK(level_experience_requirement(different, 4) == 60);
-    OL_CHECK(level_experience_requirement(different, 5) == 100);
-    OL_CHECK(level_for_experience(different, 1, 99) == 4);
+    OL_CHECK(level_experience_requirement(different, 4) == 70);
+    OL_CHECK(level_experience_requirement(different, 5) == 150);
+    OL_CHECK(level_for_experience(different, 1, 149) == 4);
     OL_CHECK(!level_experience_requirement(different, 0).has_value());
     OL_CHECK(!level_for_experience(different, 0, 10).has_value());
     OL_CHECK(!level_for_experience(different, 1, -1).has_value());
@@ -101,9 +123,9 @@ void check_derived_rules_and_invalid_inputs() {
     OL_CHECK(!experience_thresholds_valid(std::array<std::uint16_t, 3>{0, 10, 10}));
     OL_CHECK(!experience_thresholds_valid(std::array<std::uint16_t, 3>{0, 10, 15}));
     constexpr std::array<std::uint16_t, 3> linear{0, 1, 2};
-    const auto maximum = std::numeric_limits<std::int64_t>::max();
-    OL_CHECK(level_experience_requirement(linear, maximum) == maximum - 1);
-    OL_CHECK(level_for_experience(linear, 1, maximum) == maximum);
+    OL_CHECK(!experience_thresholds_valid(linear));
+    OL_CHECK(!level_experience_requirement(linear, 4).has_value());
+    OL_CHECK(!level_for_experience(linear, 1, 10).has_value());
 }
 
 }

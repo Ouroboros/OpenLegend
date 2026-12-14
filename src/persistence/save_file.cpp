@@ -163,22 +163,39 @@ SaveFileWriteResult detail::replace_save_file(SaveFileOperations& operations,
     }
     temporary_file.reset();
     if (attempted_publish && (had_target || published)) {
-        try {
-            if (had_target) {
+        const auto record_rollback_failure = [&](const std::filesystem::path& recovery,
+                                                 const std::exception& error) {
+            result.status = SaveFileStatus::rollback_failed;
+            result.recovery_path = recovery;
+            result.detail += "; previous save restoration failed: ";
+            result.detail += error.what();
+        };
+        if (had_target) {
+            bool restored{};
+            try {
                 const auto current = detail::read_save_file(operations, path, maximum_bytes);
                 if (!current || current.bytes != original.bytes) {
                     operations.restore(backup, path);
                     owns_backup = false;
+                    restored = true;
                 }
-            } else {
-                operations.remove(path);
+            } catch (const std::exception& error) {
+                record_rollback_failure(backup, error);
             }
-            operations.sync_directory(directory);
-        } catch (const std::exception& error) {
-            result.status = SaveFileStatus::rollback_failed;
-            result.recovery_path = had_target && owns_backup ? backup : path;
-            result.detail += "; previous save restoration failed: ";
-            result.detail += error.what();
+            if (result.status != SaveFileStatus::rollback_failed) {
+                try {
+                    operations.sync_directory(directory);
+                } catch (const std::exception& error) {
+                    record_rollback_failure(restored ? path : backup, error);
+                }
+            }
+        } else {
+            try {
+                operations.remove(path);
+                operations.sync_directory(directory);
+            } catch (const std::exception& error) {
+                record_rollback_failure(path, error);
+            }
         }
     }
     if (owns_temporary) {

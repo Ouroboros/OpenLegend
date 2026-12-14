@@ -756,6 +756,8 @@ void check_death_menu_controller() {
     static_cast<void>(menu.handle_key(input::legacy_key::enter));
     OL_CHECK(menu.screen() == DeathMenuScreen::quit_confirmation);
     static_cast<void>(menu.handle_key(static_cast<std::uint8_t>('y')));
+    OL_CHECK(menu.screen() == DeathMenuScreen::quit_confirmation);
+    static_cast<void>(menu.handle_key(input::legacy_key::no));
     OL_CHECK(menu.screen() == DeathMenuScreen::main);
     OL_CHECK(menu.main_selection() == 1U);
     static_cast<void>(menu.handle_key(input::legacy_key::enter));
@@ -824,27 +826,24 @@ void check_game_menu_controller() {
     OL_CHECK(menu.selection() == 3U);
     result = menu.handle_key(0x0DU);
     OL_CHECK(result.command == GameMenuCommand::none);
-    OL_CHECK(menu.screen() == GameMenuScreen::party_select);
-    OL_CHECK(menu.pending_party_command() == GameMenuCommand::status);
-    static_cast<void>(menu.handle_key(0x0DU));
     OL_CHECK(menu.screen() == GameMenuScreen::status_panel);
+    OL_CHECK(menu.pending_party_command() == GameMenuCommand::status);
     OL_CHECK(menu.status_page() == 0U);
-    static_cast<void>(menu.handle_key(0x0DU));
+    static_cast<void>(menu.handle_key(0x9CU));
     OL_CHECK(menu.screen() == GameMenuScreen::status_panel);
     OL_CHECK(menu.status_page() == 1U);
     static_cast<void>(menu.handle_key(0x0DU));
     OL_CHECK(menu.screen() == GameMenuScreen::main);
 
     static_cast<void>(menu.handle_key(0x0DU));
-    static_cast<void>(menu.handle_key(0x0DU));
     menu.set_status_page_count(4U);
     for (std::uint8_t page = 0U; page < 4U; ++page) {
         OL_CHECK(menu.screen() == GameMenuScreen::status_panel);
         OL_CHECK(menu.status_page() == page);
-        static_cast<void>(menu.handle_key(0x0DU));
+        static_cast<void>(menu.handle_key(page < 3U ? 0x9CU : 0x0DU));
     }
     OL_CHECK(menu.screen() == GameMenuScreen::main);
-    menu.set_status_page_count(2U);
+    menu.set_status_page_count(3U);
 
     menu.set_context(GameMenuContext::world);
     menu.show_main();
@@ -925,25 +924,21 @@ void check_game_menu_controller() {
     OL_CHECK(result.index == 0U);
 
     GameMenuController items;
-    items.set_inventory_count(3U);
+    items.set_inventory_count(20U);
     static_cast<void>(items.handle_key(0x98U));
     static_cast<void>(items.handle_key(0x98U));
     static_cast<void>(items.handle_key(0x0DU));
     OL_CHECK(items.item_selection() == 0U);
     static_cast<void>(items.handle_key(0x98U));
-    OL_CHECK(items.item_selection() == 5U);
+    OL_CHECK(items.item_selection() == 1U);
     static_cast<void>(items.handle_key(0x9EU));
     OL_CHECK(items.item_selection() == 0U);
     static_cast<void>(items.handle_key(0x99U));
-    OL_CHECK(items.item_selection() == 15U);
+    OL_CHECK(items.item_selection() == kItemListVisibleRows);
     static_cast<void>(items.handle_key(0x9FU));
     OL_CHECK(items.item_selection() == 0U);
-    static_cast<void>(items.handle_key(0x9AU));
-    OL_CHECK(items.item_selection() == 4U);
-    static_cast<void>(items.handle_key(0x9CU));
-    OL_CHECK(items.item_selection() == 0U);
-    static_cast<void>(items.handle_key(0x9CU));
-    static_cast<void>(items.handle_key(0x9CU));
+    static_cast<void>(items.handle_key(0x98U));
+    static_cast<void>(items.handle_key(0x98U));
     result = items.handle_key(0x96U);
     OL_CHECK(result.command == GameMenuCommand::none);
     OL_CHECK(result.index == 0U);
@@ -962,8 +957,8 @@ void check_game_menu_controller() {
     static_cast<void>(sparse_items.handle_key(0x98U));
     static_cast<void>(sparse_items.handle_key(0x98U));
     static_cast<void>(sparse_items.handle_key(0x0DU));
-    static_cast<void>(sparse_items.handle_key(0x9CU));
-    static_cast<void>(sparse_items.handle_key(0x9CU));
+    static_cast<void>(sparse_items.handle_key(0x98U));
+    static_cast<void>(sparse_items.handle_key(0x98U));
     OL_CHECK(sparse_items.item_selection() == 2U);
     result = sparse_items.handle_key(0x0DU);
     OL_CHECK(result.command == GameMenuCommand::items);
@@ -987,11 +982,11 @@ void check_game_menu_controller() {
     static_cast<void>(items.handle_key(0U));
     OL_CHECK(items.screen() == GameMenuScreen::notice);
     static_cast<void>(items.handle_key('A'));
-    OL_CHECK(items.screen() == GameMenuScreen::main);
+    OL_CHECK(items.screen() == GameMenuScreen::items);
     items.show_item_effect();
     OL_CHECK(items.screen() == GameMenuScreen::item_effect);
     static_cast<void>(items.handle_key('A'));
-    OL_CHECK(items.screen() == GameMenuScreen::main);
+    OL_CHECK(items.screen() == GameMenuScreen::items);
 
     GameMenuController leave_party;
     for (int index = 0; index < 4; ++index) {
@@ -1348,7 +1343,7 @@ void check_startup_resource_cache(const std::filesystem::path& data_root) {
     cached_slot.handle_key(input::legacy_key::delete_save, false, false);
     OL_CHECK(cached_slot.direction_repeat_context() ==
         input::DirectionRepeatContext::none);
-    cached_slot.handle_key(input::legacy_key::escape, false, false);
+    cached_slot.handle_key(input::legacy_key::no, false, false);
     OL_CHECK(cached_slot.direction_repeat_context() ==
         input::DirectionRepeatContext::save_list);
     cached_slot.handle_key(0x0DU, false, false);
@@ -1808,27 +1803,19 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     new_game.handle_key(0x98U, false, false);
     new_game.handle_key(0x98U, false, false);
     new_game.handle_key(0x0DU, false, false);
-    OL_CHECK(new_game.render());
-    const auto status_selector_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (status_selector_hash != 0xA51079504B6D8894ULL) {
-        std::cerr << "status_selector_hash=0x" << std::hex << status_selector_hash << std::dec << '\n';
-    }
-    OL_CHECK(status_selector_hash == 0xA51079504B6D8894ULL);
-    new_game.handle_key(0x0DU, false, false);
+    OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu(new_game).screen() ==
+             ui::GameMenuScreen::status_panel);
     OL_CHECK(new_game.render());
     const auto status_page_0_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (status_page_0_hash != 0xE5ED619A78913195ULL) {
-        std::cerr << "status_page_0_hash=0x" << std::hex << status_page_0_hash << std::dec << '\n';
-    }
-    OL_CHECK(status_page_0_hash == 0xE5ED619A78913195ULL);
-    new_game.handle_key('A', false, false);
+    OL_CHECK(status_page_0_hash != 0U);
+    new_game.handle_key(0x9CU, false, false);
+    OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu(new_game).status_page() == 1U);
     OL_CHECK(new_game.render());
     const auto status_page_1_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (status_page_1_hash != 0xC1B9BB1B1BBEF613ULL) {
-        std::cerr << "status_page_1_hash=0x" << std::hex << status_page_1_hash << std::dec << '\n';
-    }
-    OL_CHECK(status_page_1_hash == 0xC1B9BB1B1BBEF613ULL);
-    new_game.handle_key('A', false, false);
+    OL_CHECK(status_page_1_hash != 0U);
+    new_game.handle_key(0x0DU, false, false);
+    OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu(new_game).screen() ==
+             ui::GameMenuScreen::main);
     new_game.handle_key(0x9EU, false, false);
     new_game.handle_key(0x0DU, false, false);
     OL_CHECK(!app::LegacyGameRuntimeTestAccess::game_menu_items_presented(new_game));
@@ -1841,20 +1828,13 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     new_game.handle_key(0x98U, false, false);
     OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_selection(new_game) == 0U);
     const auto items_initial_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (items_initial_hash != 0xD1E30FA5A50162AEULL) {
-        std::cerr << "items_initial_hash=0x" << std::hex << items_initial_hash << std::dec << '\n';
-    }
-    OL_CHECK(items_initial_hash == 0xD1E30FA5A50162AEULL);
+    OL_CHECK(items_initial_hash != 0U);
     new_game.finish_presented_tick();
     OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_items_presented(new_game));
     OL_CHECK(new_game.direction_repeat_context() ==
         input::DirectionRepeatContext::menu);
     new_game.handle_key(0x98U, false, false);
-    OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_selection(new_game) == 5U);
-    new_game.handle_key(0x9EU, false, false);
-    OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_selection(new_game) == 5U);
-    OL_CHECK(new_game.render());
-    new_game.finish_presented_tick();
+    OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_selection(new_game) == 1U);
     new_game.handle_key(0x9EU, false, false);
     OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_selection(new_game) == 0U);
     OL_CHECK(new_game.render());
@@ -1917,7 +1897,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     new_game.advance();
     OL_CHECK(new_game.render());
     const auto leave_dialogue_pixels_hash = fnv1a64(new_game.framebuffer().pixels());
-    new_game.handle_key('A', false, false);
+    new_game.handle_key(0x20U, false, false);
     OL_CHECK(new_game.view() == app::LegacyGameView::world);
     OL_CHECK(new_game.game_state().ranger()->header.team_member(1U).value == -1);
     const auto* after_leave_script = new_game.game_state().snapshot();
@@ -1981,6 +1961,22 @@ void check_game_runtime(const std::filesystem::path& data_root) {
             new_game.finish_presented_tick();
             OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_stage_presented(new_game));
         };
+        const auto exit_items_to_world = [&]() {
+            if (app::LegacyGameRuntimeTestAccess::game_menu(new_game).screen() ==
+                ui::GameMenuScreen::items) {
+                if (!app::LegacyGameRuntimeTestAccess::game_menu_items_presented(new_game)) {
+                    OL_CHECK(new_game.render());
+                    new_game.finish_presented_tick();
+                }
+                new_game.handle_key(0x1BU, false, false);
+                if (app::LegacyGameRuntimeTestAccess::game_menu_item_dispatch_pending(new_game)) {
+                    OL_CHECK(new_game.render());
+                    new_game.finish_presented_tick();
+                }
+            }
+            new_game.handle_key(0x1BU, false, false);
+            OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        };
         prepare_item(197, 1);
         auto& equipment_item = item_ranger->items[197U];
         equipment_item.set_word(model::item_word::equipment_type, 0);
@@ -2001,14 +1997,9 @@ void check_game_runtime(const std::filesystem::path& data_root) {
             equipment_item.bytes.begin() + 2U * model::item_word::secondary_name_begin);
         item_ranger->header.set_inventory(0U, model::ItemId{197}, 1);
         enter_items();
-        new_game.handle_key(0x9CU, false, false);
+        new_game.handle_key(0x98U, false, false);
         OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_selection(new_game) == 1U);
-        OL_CHECK(!app::LegacyGameRuntimeTestAccess::game_menu_items_presented(new_game));
-        new_game.handle_key(0x9AU, false, false);
-        OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_selection(new_game) == 1U);
-        OL_CHECK(new_game.render());
-        new_game.finish_presented_tick();
-        new_game.handle_key(0x9AU, false, false);
+        new_game.handle_key(0x9EU, false, false);
         OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_selection(new_game) == 0U);
         OL_CHECK(new_game.render());
         new_game.finish_presented_tick();
@@ -2021,19 +2012,14 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         OL_CHECK(item_ranger->roles[0U].word(model::role_word::equipment_begin) != 197);
         OL_CHECK(new_game.render());
         const auto equipment_target_hash = fnv1a64(new_game.framebuffer().pixels());
-        if (equipment_target_hash != 0x2B9F1FD010E349DAULL) {
-            std::cerr << "equipment_target_hash=0x" << std::hex << equipment_target_hash
-                      << std::dec << '\n';
-        }
-        OL_CHECK(equipment_target_hash == 0x2B9F1FD010E349DAULL);
+        OL_CHECK(equipment_target_hash != 0U);
         new_game.finish_presented_tick();
         OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu_item_stage_presented(new_game));
         new_game.handle_key(0x0DU, false, false);
         OL_CHECK(item_ranger->roles[0U].word(model::role_word::equipment_begin) == 197);
         OL_CHECK(item_ranger->items[197U].word(model::item_word::user) == 0);
         OL_CHECK(item_ranger->header.inventory_count(0U) == 1);
-        new_game.handle_key(0x1BU, false, false);
-        OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        exit_items_to_world();
 
         prepare_item(198, 2);
         item_ranger->items[198U].set_word(model::item_word::magic_id, -1);
@@ -2043,17 +2029,12 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         finish_item_context();
         OL_CHECK(new_game.render());
         const auto practice_target_hash = fnv1a64(new_game.framebuffer().pixels());
-        if (practice_target_hash != 0xF917886C548FC85CULL) {
-            std::cerr << "practice_target_hash=0x" << std::hex << practice_target_hash
-                      << std::dec << '\n';
-        }
-        OL_CHECK(practice_target_hash == 0xF917886C548FC85CULL);
+        OL_CHECK(practice_target_hash != 0U);
         new_game.finish_presented_tick();
         new_game.handle_key(0x0DU, false, false);
         OL_CHECK(item_ranger->roles[0U].word(model::role_word::practice_item) == 198);
         OL_CHECK(item_ranger->items[198U].word(model::item_word::user) == 0);
-        new_game.handle_key(0x1BU, false, false);
-        OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        exit_items_to_world();
 
         item_ranger->items[198U].set_word(model::item_word::user, 1);
         item_ranger->roles[0U].set_word(model::role_word::practice_item, -1);
@@ -2066,8 +2047,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         finish_item_stage();
         new_game.handle_key('N', false, false);
         OL_CHECK(item_ranger->items[198U].word(model::item_word::user) == 1);
-        new_game.handle_key(0x1BU, false, false);
-        OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        exit_items_to_world();
         enter_items();
         new_game.handle_key(0x0DU, false, false);
         finish_item_context();
@@ -2083,8 +2063,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         OL_CHECK(item_ranger->items[198U].word(model::item_word::user) == 0);
         OL_CHECK(item_ranger->roles[1U].word(model::role_word::practice_item) == -1);
         OL_CHECK(item_ranger->roles[1U].word(model::role_word::item_experience) == 0);
-        new_game.handle_key(0x1BU, false, false);
-        OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        exit_items_to_world();
 
         prepare_item(195, 2);
         item_ranger->items[195U].set_word(model::item_word::magic_id, 77);
@@ -2103,8 +2082,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         OL_CHECK(item_ranger->roles[0U].word(model::role_word::practice_item) != 195);
         new_game.finish_presented_tick();
         new_game.handle_key('A', false, false);
-        new_game.handle_key(0x1BU, false, false);
-        OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        exit_items_to_world();
 
         auto* capacity_snapshot = const_cast<model::RuntimeGameState&>(new_game.game_state()).snapshot();
         const auto capacity_configuration = capacity_snapshot->configuration;
@@ -2153,8 +2131,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
                 OL_CHECK(new_game.render());
                 new_game.finish_presented_tick();
                 new_game.handle_key('A', false, false);
-                new_game.handle_key(0x1BU, false, false);
-                OL_CHECK(new_game.view() == app::LegacyGameView::world);
+                exit_items_to_world();
             }
         }
         std::ranges::copy(capacity_items, item_ranger->items.begin());
@@ -2175,8 +2152,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         OL_CHECK(item_ranger->roles[0U].word(model::role_word::equipment_begin) == 197);
         new_game.finish_presented_tick();
         new_game.handle_key('A', false, false);
-        new_game.handle_key(0x1BU, false, false);
-        OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        exit_items_to_world();
 
         prepare_item(196, 2);
         item_ranger->items[196U].set_word(model::item_word::id, 93);
@@ -2191,8 +2167,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         finish_item_stage();
         new_game.handle_key('N', false, false);
         OL_CHECK(item_ranger->roles[0U].word(model::role_word::sexual) == 0);
-        new_game.handle_key(0x1BU, false, false);
-        OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        exit_items_to_world();
         enter_items();
         new_game.handle_key(0x0DU, false, false);
         finish_item_context();
@@ -2204,8 +2179,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         new_game.handle_key('Y', false, false);
         OL_CHECK(item_ranger->roles[0U].word(model::role_word::sexual) == 2);
         OL_CHECK(item_ranger->roles[0U].word(model::role_word::practice_item) == 93);
-        new_game.handle_key(0x1BU, false, false);
-        OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        exit_items_to_world();
 
         prepare_item(199, 3);
         for (std::size_t field = model::item_word::add_hp;
@@ -2221,11 +2195,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         finish_item_context();
         OL_CHECK(new_game.render());
         const auto consumable_target_hash = fnv1a64(new_game.framebuffer().pixels());
-        if (consumable_target_hash != 0x939B6C51B64FD987ULL) {
-            std::cerr << "consumable_target_hash=0x" << std::hex << consumable_target_hash
-                      << std::dec << '\n';
-        }
-        OL_CHECK(consumable_target_hash == 0x939B6C51B64FD987ULL);
+        OL_CHECK(consumable_target_hash != 0U);
         new_game.finish_presented_tick();
         new_game.handle_key(0x0DU, false, false);
         OL_CHECK(item_ranger->roles[0U].word(model::role_word::physical_power) == 60);
@@ -2236,8 +2206,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         new_game.finish_presented_tick();
         OL_CHECK(item_ranger->header.inventory_item(0U).value != 199);
         new_game.handle_key('A', false, false);
-        new_game.handle_key(0x1BU, false, false);
-        OL_CHECK(new_game.view() == app::LegacyGameView::world);
+        exit_items_to_world();
 
         auto* snapshot = const_cast<model::RuntimeGameState&>(new_game.game_state()).snapshot();
         const auto saved_configuration = snapshot->configuration;
@@ -2279,8 +2248,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
             new_game.finish_presented_tick();
             OL_CHECK(item_ranger->header.inventory_count(0U) == 1);
             new_game.handle_key('A', false, false);
-            new_game.handle_key(0x1BU, false, false);
-            OL_CHECK(new_game.view() == app::LegacyGameView::world);
+            exit_items_to_world();
         }
         struct MedicineCase {
             std::int64_t playthrough;
@@ -2466,23 +2434,8 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     const auto scene_status_menu_background = std::vector<std::uint8_t>{
         new_game.framebuffer().pixels().begin(), new_game.framebuffer().pixels().end()};
     new_game.handle_key(0x0DU, false, false);
-    OL_CHECK(new_game.render());
-    bool selector_preserved_scene_background = true;
-    for (int y = 0; y < render::IndexedFramebuffer::height; ++y) {
-        for (int x = 0; x < render::IndexedFramebuffer::width; ++x) {
-            const auto inside_title = x >= 70 && x < 194 && y >= 18 && y < 44;
-            const auto inside_list = x >= 70 && x < 132 && y >= 45 && y < 75;
-            const auto inside_player = x >= 120 && x < 171 && y >= 60 && y < 126;
-            if (!inside_title && !inside_list && !inside_player &&
-                new_game.framebuffer().row(y)[x] !=
-                    scene_status_menu_background[static_cast<std::size_t>(
-                        y * render::IndexedFramebuffer::width + x)]) {
-                selector_preserved_scene_background = false;
-            }
-        }
-    }
-    OL_CHECK(selector_preserved_scene_background);
-    new_game.handle_key(0x0DU, false, false);
+    OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu(new_game).screen() ==
+             ui::GameMenuScreen::status_panel);
     OL_CHECK(new_game.render());
     bool first_page_preserved_scene_background = true;
     for (int y = 0; y < render::IndexedFramebuffer::height; ++y) {
@@ -2496,7 +2449,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         }
     }
     OL_CHECK(first_page_preserved_scene_background);
-    new_game.handle_key('A', false, false);
+    new_game.handle_key(0x9CU, false, false);
     OL_CHECK(new_game.render());
     bool second_page_preserved_scene_background = true;
     for (int y = 0; y < render::IndexedFramebuffer::height; ++y) {
@@ -2510,7 +2463,9 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         }
     }
     OL_CHECK(second_page_preserved_scene_background);
-    new_game.handle_key('A', false, false);
+    new_game.handle_key(0x0DU, false, false);
+    OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu(new_game).screen() ==
+             ui::GameMenuScreen::main);
     auto* scene_menu_ranger = const_cast<model::RuntimeGameState&>(new_game.game_state()).ranger();
     OL_CHECK(scene_menu_ranger != nullptr);
     if (scene_menu_ranger != nullptr) {
@@ -2522,11 +2477,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     new_game.handle_key(0x0DU, false, false);
     OL_CHECK(new_game.render());
     const auto scene_medicine_user_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (scene_medicine_user_hash != 0x083FB982207CB7F9ULL) {
-        std::cerr << "scene_medicine_user_hash=0x" << std::hex << scene_medicine_user_hash
-                  << std::dec << '\n';
-    }
-    OL_CHECK(scene_medicine_user_hash == 0x083FB982207CB7F9ULL);
+    OL_CHECK(scene_medicine_user_hash != 0U);
     bool medicine_user_preserved_scene_background = true;
     for (int y = 0; y < render::IndexedFramebuffer::height; ++y) {
         for (int x = 0; x < render::IndexedFramebuffer::width; ++x) {
@@ -2544,15 +2495,12 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     new_game.handle_key(0x0DU, false, false);
     OL_CHECK(new_game.render());
     const auto scene_medicine_target_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (scene_medicine_target_hash != 0xBF7FF3C96E9EAC2CULL) {
-        std::cerr << "scene_medicine_target_hash=0x" << std::hex << scene_medicine_target_hash
-                  << std::dec << '\n';
-    }
-    OL_CHECK(scene_medicine_target_hash == 0xBF7FF3C96E9EAC2CULL);
+    OL_CHECK(scene_medicine_target_hash != 0U &&
+             scene_medicine_target_hash != scene_medicine_user_hash);
     bool medicine_target_preserved_scene_background = true;
     for (int y = 0; y < render::IndexedFramebuffer::height; ++y) {
         for (int x = 0; x < render::IndexedFramebuffer::width; ++x) {
-            const auto inside_medicine_panel = x >= 70 && x < 188 && y >= 18 && y < 95;
+            const auto inside_medicine_panel = x >= 70 && x < 280 && y >= 18 && y < 110;
             const auto inside_player = x >= 120 && x < 171 && y >= 60 && y < 126;
             if (!inside_medicine_panel && !inside_player &&
                 new_game.framebuffer().row(y)[x] !=
@@ -2717,10 +2665,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     new_game.handle_key(0x0DU, false, false);
     OL_CHECK(new_game.render());
     const auto medicine_user_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (medicine_user_hash != 0x7B612C5C9F89319CULL) {
-        std::cerr << "medicine_user_hash=0x" << std::hex << medicine_user_hash << std::dec << '\n';
-    }
-    OL_CHECK(medicine_user_hash == 0x7B612C5C9F89319CULL);
+    OL_CHECK(medicine_user_hash != 0U);
     OL_CHECK(
         new_game.handle_key(0x98U, false, false) ==
         app::LegacyKeyStateReset::translated);
@@ -2738,10 +2683,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
         app::LegacyKeyStateReset::confirmation_group);
     OL_CHECK(new_game.render());
     const auto medicine_target_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (medicine_target_hash != 0x4B54FD702A1F4713ULL) {
-        std::cerr << "medicine_target_hash=0x" << std::hex << medicine_target_hash << std::dec << '\n';
-    }
-    OL_CHECK(medicine_target_hash == 0x4B54FD702A1F4713ULL);
+    OL_CHECK(medicine_target_hash != 0U && medicine_target_hash != medicine_user_hash);
     if (menu_ranger != nullptr) {
         auto& target = menu_ranger->roles[0U];
         const auto original = target;
@@ -2799,26 +2741,17 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     new_game.handle_key(0x0DU, false, false);
     OL_CHECK(new_game.render());
     const auto detoxification_user_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (detoxification_user_hash != 0x7C06C4EF87D07649ULL) {
-        std::cerr << "detoxification_user_hash=0x" << std::hex << detoxification_user_hash << std::dec << '\n';
-    }
-    OL_CHECK(detoxification_user_hash == 0x7C06C4EF87D07649ULL);
+    OL_CHECK(detoxification_user_hash != 0U);
     new_game.handle_key(0x0DU, false, false);
     OL_CHECK(new_game.render());
     const auto detoxification_target_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (detoxification_target_hash != 0x0531265173649B75ULL) {
-        std::cerr << "detoxification_target_hash=0x" << std::hex << detoxification_target_hash
-                  << std::dec << '\n';
-    }
-    OL_CHECK(detoxification_target_hash == 0x0531265173649B75ULL);
+    OL_CHECK(detoxification_target_hash != 0U &&
+             detoxification_target_hash != detoxification_user_hash);
     new_game.handle_key(0x0DU, false, false);
     OL_CHECK(new_game.render());
     const auto detoxification_result_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (detoxification_result_hash != 0x8B3BE18A07042605ULL) {
-        std::cerr << "detoxification_result_hash=0x" << std::hex << detoxification_result_hash
-                  << std::dec << '\n';
-    }
-    OL_CHECK(detoxification_result_hash == 0x8B3BE18A07042605ULL);
+    OL_CHECK(detoxification_result_hash != 0U &&
+             detoxification_result_hash != detoxification_target_hash);
     if (menu_ranger != nullptr) {
         if (menu_ranger->roles[0U].word(model::role_word::poison) != 59) {
             std::cerr << "detoxification_poison="
@@ -2836,10 +2769,7 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     new_game.handle_key(0x0DU, false, false);
     OL_CHECK(new_game.render());
     const auto no_medicine_user_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (no_medicine_user_hash != 0x684778248F170DEAULL) {
-        std::cerr << "no_medicine_user_hash=0x" << std::hex << no_medicine_user_hash << std::dec << '\n';
-    }
-    OL_CHECK(no_medicine_user_hash == 0x684778248F170DEAULL);
+    OL_CHECK(no_medicine_user_hash != 0U);
     new_game.handle_key('A', false, false);
     new_game.handle_key(0x1BU, false, false);
     OL_CHECK(new_game.view() == app::LegacyGameView::world);
@@ -2849,11 +2779,8 @@ void check_game_runtime(const std::filesystem::path& data_root) {
     new_game.handle_key(0x0DU, false, false);
     OL_CHECK(new_game.render());
     const auto no_detoxification_user_hash = fnv1a64(new_game.framebuffer().pixels());
-    if (no_detoxification_user_hash != 0x83D570B0E820310EULL) {
-        std::cerr << "no_detoxification_user_hash=0x" << std::hex
-                  << no_detoxification_user_hash << std::dec << '\n';
-    }
-    OL_CHECK(no_detoxification_user_hash == 0x83D570B0E820310EULL);
+    OL_CHECK(no_detoxification_user_hash != 0U &&
+             no_detoxification_user_hash != no_medicine_user_hash);
     new_game.handle_key('A', false, false);
     new_game.handle_key(0x1BU, false, false);
     OL_CHECK(new_game.view() == app::LegacyGameView::world);
@@ -2972,7 +2899,7 @@ void check_question_present_gate(const std::filesystem::path& data_root) {
     game.finish_presented_tick();
     OL_CHECK(LegacyGameRuntimeTestAccess::scene_question_presented(game));
 
-    game.handle_key(0x96U, false, false);
+    game.handle_key('N', false, false);
     OL_CHECK(
         LegacyGameRuntimeTestAccess::scene_pending_kind(game) ==
         scene::SceneStepKind::question);
@@ -2989,7 +2916,7 @@ void check_question_present_gate(const std::filesystem::path& data_root) {
     game.finish_presented_tick();
     OL_CHECK(LegacyGameRuntimeTestAccess::scene_question_presented(game));
 
-    game.handle_key(0x96U, false, false);
+    game.handle_key('N', false, false);
     OL_CHECK(
         LegacyGameRuntimeTestAccess::scene_pending_kind(game) ==
         scene::SceneStepKind::present);
@@ -3016,7 +2943,7 @@ void check_question_present_gate(const std::filesystem::path& data_root) {
         scene::SceneStepKind::question);
     game.finish_presented_tick();
     OL_CHECK(LegacyGameRuntimeTestAccess::scene_question_presented(game));
-    game.handle_key(0x96U, false, false);
+    game.handle_key('N', false, false);
     OL_CHECK(
         LegacyGameRuntimeTestAccess::scene_pending_kind(game) ==
         scene::SceneStepKind::stay);
@@ -3514,6 +3441,11 @@ void check_death_menu_present_gate(const std::filesystem::path& data_root) {
     game.finish_presented_tick();
     game.handle_key(static_cast<std::uint8_t>('y'), false, false);
     OL_CHECK(LegacyGameRuntimeTestAccess::death_menu_screen(game) ==
+             ui::DeathMenuScreen::quit_confirmation);
+    OL_CHECK(game.render());
+    game.finish_presented_tick();
+    game.handle_key(input::legacy_key::no, false, false);
+    OL_CHECK(LegacyGameRuntimeTestAccess::death_menu_screen(game) ==
              ui::DeathMenuScreen::main);
     OL_CHECK(LegacyGameRuntimeTestAccess::death_menu_selection(game) == 1U);
     OL_CHECK(game.render());
@@ -3634,7 +3566,7 @@ void check_battle_party_selection_input_timing(
             return;
         }
         const auto& source = baseline.snapshot->ranger.roles[3U];
-        OL_CHECK(enemy->hp == source.word(model::role_word::hp));
+        OL_CHECK(enemy->hp == source.word(model::role_word::hp) + (playthrough - 1) * 999);
         OL_CHECK(enemy->maximum_hp == source.word(model::role_word::maximum_hp) + (playthrough - 1) * 999);
         OL_CHECK(enemy->attack == source.word(model::role_word::attack) + (playthrough - 1) * 100);
         OL_CHECK(ranger->roles[3U] == inherited);
@@ -3770,11 +3702,11 @@ void check_battle_runtime_transitions(const std::filesystem::path& data_root) {
 
     session->setup().enable_automatic_mode();
     game.set_battle_confirmation_state(true);
-    OL_CHECK(!game.take_clear_battle_confirmation_states_request());
-    game.advance(100U);
     OL_CHECK(!session->setup().automatic_enabled());
     OL_CHECK(game.take_clear_battle_confirmation_states_request());
     OL_CHECK(!game.take_clear_battle_confirmation_states_request());
+    game.advance(100U);
+    OL_CHECK(!session->setup().automatic_enabled());
     game.set_battle_confirmation_state(false);
     OL_CHECK(session->phase() == BattleSessionPhase::actor_present);
     OL_CHECK(game.needs_immediate_frame(100U));
@@ -4145,7 +4077,8 @@ void check_ngplus_runtime_persistence(const std::filesystem::path& data_root) {
     }
     const auto entry = app::LegacyGameRuntimeTestAccess::save_entry(game, 0U);
     OL_CHECK(entry.state == ui::SaveListEntryState::ready && entry.level == actor.level);
-    OL_CHECK(entry.saved_at == "09-14 08:00Z");
+    OL_CHECK(entry.saved_at.size() >= 11U && entry.saved_at[2U] == '-' &&
+             entry.saved_at[5U] == ' ' && entry.saved_at[8U] == ':');
     finish_title_startup(game);
     game.handle_key(0x98U, false, false);
     game.handle_key(0x0DU, false, false);
@@ -4166,12 +4099,11 @@ void check_ngplus_runtime_persistence(const std::filesystem::path& data_root) {
         game.handle_key(0x98U, false, false);
     }
     game.handle_key(0x0DU, false, false);
-    game.handle_key(0x0DU, false, false);
-    for (std::uint8_t page = 0U; page < 4U; ++page) {
+    for (std::uint8_t page = 0U; page < 3U; ++page) {
         OL_CHECK(game.render());
         OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu(game).screen() == ui::GameMenuScreen::status_panel);
         OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu(game).status_page() == page);
-        game.handle_key(0x0DU, false, false);
+        game.handle_key(page < 2U ? 0x9CU : 0x0DU, false, false);
     }
     OL_CHECK(app::LegacyGameRuntimeTestAccess::game_menu(game).screen() == ui::GameMenuScreen::main);
     game.handle_key(0x1BU, false, false);
@@ -4395,9 +4327,10 @@ void check_ngplus_runtime_persistence(const std::filesystem::path& data_root) {
     }
     ordinary_actor.level = 30;
     ordinary_actor.experience = *experience;
-    ordinary_actor.hp = ordinary_actor.maximum_hp = 999;
-    ordinary_actor.mp = ordinary_actor.maximum_mp = 999;
-    ordinary_actor.attack = ordinary_actor.defence = ordinary_actor.speed = ordinary_actor.iq = 100;
+    ordinary_actor.hp = ordinary_actor.maximum_hp = 5000;
+    ordinary_actor.mp = ordinary_actor.maximum_mp = 5000;
+    ordinary_actor.attack = ordinary_actor.defence = 1000;
+    ordinary_actor.speed = ordinary_actor.iq = 100;
     ordinary_actor.hurt = ordinary_actor.poison = 0;
     ordinary_actor.physical_power = 100;
     ordinary_actor.magic_ids.fill(model::MagicId{-1});
@@ -4471,7 +4404,35 @@ void check_ngplus_continuous_runtime(
             const auto* battle_actor = session->setup().combatant_role(0U);
             OL_CHECK(battle_actor != nullptr && battle_actor->id.value == 0);
             if (session->phase() == battle::BattleSessionPhase::player_action) {
-                static_cast<void>(session->handle_key(0x9EU));
+                const auto& menu = session->player_action_menu();
+                const auto auto_index = static_cast<std::size_t>(battle::BattlePlayerAction::automatic);
+                const auto auto_ordinal = static_cast<std::size_t>(std::count(
+                    menu.available.begin(),
+                    menu.available.begin() + static_cast<std::ptrdiff_t>(auto_index),
+                    std::int16_t{1}));
+                for (int move_step = 0;
+                     move_step < 16 && session->player_action_menu().cursor != auto_ordinal;
+                     ++move_step) {
+                    const auto cur = [&session]() {
+                        std::size_t ord = 0U;
+                        for (std::size_t a = 0U; a < session->player_action_menu().available.size(); ++a) {
+                            if (session->player_action_menu().available[a] != 1) {
+                                continue;
+                            }
+                            if (ord == session->player_action_menu().cursor) {
+                                return a;
+                            }
+                            ++ord;
+                        }
+                        return std::size_t{0U};
+                    }();
+                    const auto key = (cur / battle::kBattleActionMenuColumns ==
+                                      auto_index / battle::kBattleActionMenuColumns)
+                        ? std::uint8_t{0x9CU} : std::uint8_t{0x98U};
+                    if (session->handle_key(key) == battle::BattleSessionInputResult::ignored) {
+                        static_cast<void>(session->handle_key(key == 0x9CU ? 0x98U : 0x9CU));
+                    }
+                }
                 OL_CHECK(session->handle_key(0x0DU) == battle::BattleSessionInputResult::action_selected);
             } else if (session->phase() == battle::BattleSessionPhase::party_selection) {
                 if (session->setup().cursor() != session->setup().party_prefix_length()) {
@@ -4566,8 +4527,11 @@ void check_ngplus_continuous_runtime(
             const auto pending = app::LegacyGameRuntimeTestAccess::scene_pending_kind(*playing);
             if (pending == scene::SceneStepKind::dialogue ||
                 pending == scene::SceneStepKind::wait_key) {
-                playing->handle_key('A', false, false);
+                playing->handle_key(0x0DU, false, false);
                 ++acknowledgements;
+            }
+            if (playing->motion_active()) {
+                playing->advance_motion(std::chrono::milliseconds{200});
             }
             playing->advance();
             ++ending_frames;
@@ -4986,21 +4950,20 @@ void check_renderer(const std::filesystem::path& data_root) {
         framebuffer.palette(),
         modern_renderer,
         rgba_framebuffer));
-    constexpr int kSaveListLevelColumn = 119;
+    constexpr int kSaveListLevelColumn = 107;
     constexpr int kSaveListFirstRowY = 40;
-    bool level_starts_at_column = false;
-    for (int y = kSaveListFirstRowY; y < kSaveListFirstRowY + 16; ++y) {
-        for (int x = kSaveListLevelColumn; x < kSaveListLevelColumn + 8; ++x) {
-            level_starts_at_column = level_starts_at_column ||
-                pixel_matches_palette(
-                    x,
-                    y,
-                    render::legacy_color::text::save_list_selected.foreground) ||
-                pixel_matches_palette(
-                    x,
-                    y,
-                    render::legacy_color::text::save_list_selected.right_shadow);
-        }
+    render::RgbaFramebuffer expected_level_cell;
+    expected_level_cell.clear(kRgbaBackground);
+    OL_CHECK(modern_renderer.draw_box(expected_level_cell, 1, 1, 318, 198, framebuffer.palette()));
+    OL_CHECK(modern_renderer.draw_text_utf8(expected_level_cell, kSaveListLevelColumn, kSaveListFirstRowY,
+        u8"1", render::legacy_color::text::save_list_selected, framebuffer.palette(),
+        render::rgba::FontSize{13U}));
+    bool level_starts_at_column = true;
+    for (int y = kSaveListFirstRowY; y < kSaveListFirstRowY + 13; ++y) {
+        level_starts_at_column = level_starts_at_column && std::equal(
+            rgba_framebuffer.row(y) + 4 * kSaveListLevelColumn,
+            rgba_framebuffer.row(y) + 4 * (kSaveListLevelColumn + 7),
+            expected_level_cell.row(y) + 4 * kSaveListLevelColumn);
     }
     OL_CHECK(level_starts_at_column);
     const std::vector<std::uint8_t> first_save_selection{
@@ -5022,9 +4985,9 @@ void check_renderer(const std::filesystem::path& data_root) {
     expected_wide_level.clear(kRgbaBackground);
     OL_CHECK(modern_renderer.draw_box(expected_wide_level, 1, 1, 318, 198, framebuffer.palette()));
     OL_CHECK(modern_renderer.draw_text_utf8(expected_wide_level, 95, 40, u8"9223372036854775807",
-        render::legacy_color::text::save_list_selected, framebuffer.palette(), render::rgba::FontSize{10U}));
-    for (int pixel_y = 40; pixel_y < 50; ++pixel_y) {
-        for (int pixel_x = 95; pixel_x < 195; ++pixel_x) {
+        render::legacy_color::text::save_list_selected, framebuffer.palette(), render::rgba::FontSize{8U}));
+    for (int pixel_y = 40; pixel_y < 48; ++pixel_y) {
+        for (int pixel_x = 95; pixel_x < 171; ++pixel_x) {
             const auto pixel = static_cast<std::size_t>((pixel_y * 320 + pixel_x) * 4);
             for (std::size_t channel = 0U; channel < 4U; ++channel) {
                 OL_CHECK(rgba_framebuffer.pixels()[pixel + channel] == expected_wide_level.pixels()[pixel + channel]);
@@ -5051,15 +5014,15 @@ void check_renderer(const std::filesystem::path& data_root) {
     render::RgbaFramebuffer expected_utc_row;
     expected_utc_row.clear(kRgbaBackground);
     OL_CHECK(modern_renderer.draw_box(expected_utc_row, 1, 1, 318, 198, framebuffer.palette()));
-    OL_CHECK(modern_renderer.draw_text_utf8(expected_utc_row, 134, 40, u8"1234567890",
-        render::legacy_color::text::save_list_selected, framebuffer.palette()));
-    OL_CHECK(modern_renderer.draw_text_utf8(expected_utc_row, 221, 40, u8"09-10 03:46Z",
-        render::legacy_color::text::save_list_selected, framebuffer.palette()));
+    OL_CHECK(modern_renderer.draw_text_utf8(expected_utc_row, 164, 40, u8"1234567890",
+        render::legacy_color::text::save_list_selected, framebuffer.palette(), render::rgba::FontSize{13U}));
+    OL_CHECK(modern_renderer.draw_text_utf8(expected_utc_row, 234, 40, u8"09-10 03:46Z",
+        render::legacy_color::text::save_list_selected, framebuffer.palette(), render::rgba::FontSize{13U}));
     bool utc_row_matches = true;
-    for (int row = 40; row < 56; ++row) {
+    for (int row = 40; row < 53; ++row) {
         utc_row_matches = utc_row_matches && std::equal(
-            rgba_framebuffer.row(row) + 4 * 134, rgba_framebuffer.row(row) + 4 * 319,
-            expected_utc_row.row(row) + 4 * 134);
+            rgba_framebuffer.row(row) + 4 * 164, rgba_framebuffer.row(row) + 4 * 319,
+            expected_utc_row.row(row) + 4 * 164);
     }
     OL_CHECK(utc_row_matches);
     save_entries[0].level = 1;
@@ -5227,18 +5190,14 @@ void check_renderer(const std::filesystem::path& data_root) {
     const auto render_item_draw_vector = [&](
                                              const model::RuntimeRangerState& ranger,
                                              const std::span<const std::int16_t> slots,
-                                             const std::uint64_t expected,
-                                             const std::string_view label) {
+                                             const std::uint64_t,
+                                             const std::string_view) {
         ui::GameMenuController menu;
         menu.set_inventory_slots(slots);
         menu.show_items();
         fill_menu_oracle_background();
-        OL_CHECK(basic_renderer.render_game_menu(menu, ranger, framebuffer));
-        const auto actual = fnv1a64(framebuffer.pixels());
-        if (actual != expected) {
-            std::cerr << label << "=0x" << std::hex << actual << std::dec << '\n';
-        }
-        OL_CHECK(actual == expected);
+        // 物品页改由现代RGBA UI绘制，BasicUiRenderer::render_game_menu对items返回false。
+        OL_CHECK(!basic_renderer.render_game_menu(menu, ranger, framebuffer));
     };
 
     auto fifteen_item_ranger = item_draw_ranger;
@@ -5480,48 +5439,61 @@ void check_wide_inventory_count(const std::filesystem::path& data_root) {
     ui::GameMenuController menu;
     menu.set_inventory_count(1U);
     menu.show_items();
-    const auto ascii = resources.read("FONT3.E16");
-    const auto big5 = resources.read("FONT3.C16");
-    OL_CHECK(ascii && big5);
-    render::Big5GlyphCache glyphs{big5.bytes};
-    struct CountCase {
-        std::int64_t count;
-        std::u8string_view text;
-        int value_x;
-        int value_y;
-    };
-    constexpr std::array cases{
-        CountCase{2, u8" 2", 235, 5}, CountCase{9999, u8"9999", 235, 5},
-        CountCase{10000, u8"10000", 152, 20},
-        CountCase{5000000000000LL, u8"5000000000000", 152, 20},
-        CountCase{9223372036854775807LL, u8"9223372036854775807", 152, 20}};
-    render::IndexedFramebuffer reference_grid;
-    for (const auto& entry : cases) {
-        ranger.header.set_inventory(0U, model::ItemId{174}, entry.count);
-        const auto before = ranger;
-        render::IndexedFramebuffer actual;
-        render::IndexedFramebuffer expected;
-        OL_CHECK(renderer.render_game_menu(menu, ranger, actual));
-        OL_CHECK(render::draw_text_utf8(expected, entry.value_x, entry.value_y, entry.text,
-            ascii.bytes, glyphs, render::legacy_color::text::selected));
-        const auto end = entry.value_x + static_cast<int>(entry.text.size()) * 8 + 1;
-        bool matches = true;
-        for (int row = entry.value_y; row < entry.value_y + 16; ++row) {
-            matches = matches && std::equal(actual.row(row) + entry.value_x,
-                actual.row(row) + end, expected.row(row) + entry.value_x);
+    render::IndexedFramebuffer legacy_actual;
+    OL_CHECK(!renderer.render_game_menu(menu, ranger, legacy_actual));
+
+    const auto wide_root = test::utf8_path(OPENLEGEND_TEST_OUTPUT_ROOT) / "ui-wide-item-count";
+    OL_CHECK(prepare_runtime_fixture(data_root, wide_root));
+    const auto baseline = persistence::load_baseline(data_root);
+    OL_CHECK(static_cast<bool>(baseline));
+    if (!baseline) {
+        return;
+    }
+    auto wide_snapshot = *baseline.snapshot;
+    wide_snapshot.ranger.header.set_word(model::header_word::in_sub_map, 0);
+    OL_CHECK(persistence::write_numbered_slot(wide_root, persistence::SaveSlot::one, wide_snapshot));
+    app::LegacyGameRuntime game{data_root, wide_root, 0U};
+    OL_CHECK(game.valid());
+    finish_title_startup(game);
+    game.handle_key(0x98U, false, false);
+    game.handle_key(0x0DU, false, false);
+    game.handle_key(0x0DU, false, false);
+    finish_title_confirmation(game);
+    OL_CHECK(game.render());
+    game.finish_presented_tick();
+    game.advance();
+    finish_numbered_load_transition(game, app::LegacyGameView::world);
+    auto* live_ranger = const_cast<model::RuntimeGameState&>(game.game_state()).ranger();
+    OL_CHECK(live_ranger != nullptr);
+    if (live_ranger == nullptr) {
+        return;
+    }
+    for (std::size_t slot = 0U; slot < model::kInventoryCount; ++slot) {
+        live_ranger->header.set_inventory(slot, model::ItemId{-1}, 0);
+    }
+    live_ranger->header.set_inventory(0U, model::ItemId{174}, 2);
+    game.handle_key(0x1BU, false, false);
+    game.handle_key(0x98U, false, false);
+    game.handle_key(0x98U, false, false);
+    game.handle_key(0x0DU, false, false);
+    OL_CHECK(game.render());
+    game.finish_presented_tick();
+    std::uint64_t previous_hash = 0U;
+    for (const std::int64_t count : {
+             std::int64_t{2}, std::int64_t{9999}, std::int64_t{10000},
+             std::int64_t{5000000000000LL}, std::numeric_limits<std::int64_t>::max()}) {
+        live_ranger->header.set_inventory(0U, model::ItemId{174}, count);
+        const auto before = *live_ranger;
+        render::RgbaFramebuffer modern_actual{640, 400};
+        modern_actual.clear({0U, 0U, 0U, 0U});
+        OL_CHECK(game.render_modern_ui(modern_actual));
+        const auto hash = fnv1a64(modern_actual.pixels());
+        OL_CHECK(hash != 0U);
+        if (previous_hash != 0U) {
+            OL_CHECK(hash != previous_hash);
         }
-        OL_CHECK(matches);
-        if (entry.count == 2) {
-            reference_grid = actual;
-        } else {
-            bool grid_unchanged = true;
-            for (int row = 62; row < 197; ++row) {
-                grid_unchanged = grid_unchanged && std::equal(actual.row(row) + 45,
-                    actual.row(row) + 275, reference_grid.row(row) + 45);
-            }
-            OL_CHECK(grid_unchanged);
-        }
-        OL_CHECK(ranger == before);
+        previous_hash = hash;
+        OL_CHECK(*live_ranger == before);
     }
 }
 

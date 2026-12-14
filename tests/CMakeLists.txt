@@ -308,7 +308,8 @@ add_test(
 if(TARGET openlegend)
     add_test(
         NAME openlegend.sdl_smoke
-        COMMAND openlegend --smoke-test "--data-dir=${OPENLEGEND_GAME_DATA_ROOT}"
+        COMMAND openlegend --smoke-test
+        WORKING_DIRECTORY "${OPENLEGEND_GAME_DATA_ROOT}"
     )
     set_tests_properties(
         openlegend.sdl_smoke
