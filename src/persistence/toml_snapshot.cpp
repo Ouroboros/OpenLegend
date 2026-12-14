@@ -242,10 +242,6 @@ void validate_context(const TomlSnapshotContext& context) {
         (context.configuration.maximum_playthroughs < 2 ||
             model::calculate_playthrough_limits(context.configuration, 2).has_value()),
         "invalid TOML snapshot configuration or baseline", TomlSaveStatus::invalid_snapshot);
-    for (std::size_t index = 0U; index < context.baseline.roles.size(); ++index) {
-        require(context.baseline.roles[index].id().value == static_cast<std::int16_t>(index),
-            "baseline role IDs do not match their indices", TomlSaveStatus::invalid_snapshot);
-    }
 }
 
 NODISCARD std::vector<bool> saved_roles(const model::RuntimeRangerState& ranger) {
@@ -441,9 +437,10 @@ NODISCARD toml::table write_header(const model::RuntimeRangerHeader& header) {
     return result;
 }
 
-NODISCARD toml::table write_role(const model::RoleState& role) {
+// TOML中的roles.id记录人物表下标，读档时按此下标回填并保留基线原始id字段。
+NODISCARD toml::table write_role(const model::RoleState& role, const std::size_t index) {
     toml::table result;
-    result.insert("id", role.id.value);
+    result.insert("id", static_cast<std::int64_t>(index));
     for (const auto& field : kRoleIntegers) {
         result.insert(field.name, role.*field.member);
     }
@@ -506,7 +503,7 @@ NODISCARD std::string write_document(
     const auto selected = saved_roles(snapshot.ranger);
     for (std::size_t index = 0U; index < selected.size(); ++index) {
         if (selected[index]) {
-            roles.push_back(write_role(snapshot.ranger.roles[index]));
+            roles.push_back(write_role(snapshot.ranger.roles[index], index));
         }
     }
     document.insert("roles", std::move(roles));
@@ -552,9 +549,12 @@ TomlSnapshotWriteResult encode_toml_snapshot(
         validate_context(context);
         require(valid_timestamp(metadata.timestamp_utc),
             "invalid RFC3339 UTC save timestamp", TomlSaveStatus::invalid_metadata);
-        require(snapshot.configuration == context.configuration && snapshot.valid_for_persistence() &&
-            snapshot.ranger.matches_legacy_definitions(context.baseline),
-            "invalid snapshot or static definitions", TomlSaveStatus::invalid_snapshot);
+        require(snapshot.configuration == context.configuration,
+            "snapshot configuration does not match context", TomlSaveStatus::invalid_snapshot);
+        require(snapshot.valid_for_persistence(),
+            "snapshot violates persistence rules", TomlSaveStatus::invalid_snapshot);
+        require(snapshot.ranger.matches_legacy_definitions(context.baseline),
+            "snapshot static definitions do not match baseline", TomlSaveStatus::invalid_snapshot);
         auto document = write_document(snapshot, metadata, context);
         auto decoded = decode_toml_snapshot(document, metadata.kind, metadata.slot, context);
         require(static_cast<bool>(decoded), decoded.detail, decoded.status);

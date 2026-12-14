@@ -195,6 +195,7 @@ void check_numeric_domains_and_references() {
         std::pair{&model::RoleState::hp, protagonist.maximum_hp + 1},
         std::pair{&model::RoleState::mp, protagonist.maximum_mp + 1},
         std::pair{&model::RoleState::increased_life, std::int64_t{0}},
+        std::pair{&model::RoleState::increased_life, std::int64_t{32'768}},
         std::pair{&model::RoleState::level, std::int64_t{0}},
         std::pair{&model::RoleState::hurt, std::int64_t{100}},
         std::pair{&model::RoleState::poison, std::int64_t{101}},
@@ -253,16 +254,19 @@ void check_numeric_domains_and_references() {
     for (const auto playthrough : std::array<std::int64_t, 3>{1, 2, 999}) {
         wide.playthrough = playthrough;
         for (const auto speed : std::array<std::int64_t, 6>{
-                 -1, 0, 100, 101, 5'000'000'000, std::numeric_limits<std::int64_t>::max()}) {
+                 -1, 0, 100, 150, 5'000'000'000, std::numeric_limits<std::int64_t>::max()}) {
             wide.ranger.roles[0].speed = speed;
             OL_CHECK(wide.valid());
-            const auto speed_valid = speed >= 0 && speed <= 100;
+            const auto speed_valid = speed >= 0;
             OL_CHECK(wide.valid_for_persistence() == speed_valid);
             if (!speed_valid) {
                 reject(wide);
             }
         }
     }
+    wide.ranger.roles[0].increased_life = 12;
+    OL_CHECK(wide.valid_for_persistence());
+    wide.ranger.roles[0].increased_life = protagonist.increased_life;
     for (const auto speed : std::array<std::int64_t, 2>{101, 32767}) {
         auto legacy = *baseline;
         legacy.ranger.roles[0].speed = speed;
@@ -273,7 +277,7 @@ void check_numeric_domains_and_references() {
             OL_CHECK(model::decode_legacy_snapshot(*encoded) == legacy);
             model::NewGamePlusConfiguration configuration;
             configuration.enabled = true;
-            OL_CHECK(!model::decode_legacy_snapshot(*encoded, configuration).has_value());
+            OL_CHECK(model::decode_legacy_snapshot(*encoded, configuration).has_value());
         }
     }
     wide.playthrough = 2;

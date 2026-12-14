@@ -64,7 +64,7 @@ NODISCARD bool header_valid(const RuntimeRangerState& ranger) noexcept {
 
 NODISCARD bool role_values_valid(
     const RoleState& role, const std::int64_t hurt_maximum,
-    const std::int64_t poison_maximum, const bool new_game_plus_enabled) noexcept {
+    const std::int64_t poison_maximum) noexcept {
     constexpr auto nonnegative_fields = std::array{
         &RoleState::experience, &RoleState::hp, &RoleState::maximum_hp,
         &RoleState::hurt, &RoleState::poison, &RoleState::physical_power,
@@ -80,13 +80,14 @@ NODISCARD bool role_values_valid(
         })) {
         return false;
     }
-    return role.increased_life >= 1 && role.increased_life <= 10 && role.level >= 1 &&
+    return role.increased_life >= 1 &&
+        role.increased_life <= std::numeric_limits<std::int16_t>::max() &&
+        role.level >= 1 &&
         role.sex >= std::numeric_limits<std::int16_t>::min() &&
         role.sex <= std::numeric_limits<std::int16_t>::max() &&
         role.mp_type >= 0 && role.mp_type <= 2 &&
         role.attack_twice >= 0 && role.attack_twice <= 1 &&
         role.physical_power <= 100 && role.iq >= 0 && role.iq <= 100 &&
-        (!new_game_plus_enabled || role.speed <= 100) &&
         role.hp <= role.maximum_hp && role.mp <= role.maximum_mp &&
         role.hurt <= hurt_maximum && role.poison <= poison_maximum &&
         std::ranges::all_of(role.magic_levels, [](const auto value) { return value >= 0; }) &&
@@ -178,7 +179,7 @@ NODISCARD bool persistent_values_valid(
         }();
         if ((role.ever_joined || in_party) &&
             (!role_values_valid(role, limits.hurt_maximum,
-                                new_game_plus_enabled ? 99 : 100, new_game_plus_enabled) ||
+                                new_game_plus_enabled ? 99 : 100) ||
              !role_references_valid(role, ranger))) {
             return false;
         }

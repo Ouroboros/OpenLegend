@@ -364,10 +364,10 @@ void check_arrays_and_roles(const toml::table& source, const TomlSnapshotContext
 void check_domains(const toml::table& source, const TomlSnapshotContext& context) {
     for (const auto& [key, value] : std::to_array<std::pair<std::string_view, std::int64_t>>({
             {"increased_life", 0},
-            {"increased_life", 11}, {"sex", 32768}, {"level", 0}, {"experience", -1},
+            {"increased_life", 32768}, {"sex", 32768}, {"level", 0}, {"experience", -1},
             {"hp", kMaximum}, {"maximum_hp", -1}, {"hurt", -1}, {"poison", 100},
             {"physical_power", 101}, {"make_item_experience", -1}, {"mp_type", 3},
-            {"mp", kMaximum}, {"maximum_mp", -1}, {"attack", -1}, {"speed", 101},
+            {"mp", kMaximum}, {"maximum_mp", -1}, {"attack", -1}, {"speed", -1},
             {"defence", -1}, {"medicine", -1}, {"use_poison", -1}, {"detoxification", -1},
             {"anti_poison", -1}, {"fist", -1}, {"sword", -1}, {"knife", -1}, {"unusual", -1},
             {"hidden_weapon", -1}, {"knowledge", -1}, {"morality", -1},
@@ -478,7 +478,7 @@ void check_write_rejections(const model::RuntimeGameSnapshot& source, const Toml
         auto current = source;
         switch (mutation) {
         case 0: current.ranger.roles[0U].hp = kMaximum; break;
-        case 1: current.ranger.roles[0U].speed = 101; break;
+        case 1: current.ranger.roles[0U].speed = -1; break;
         case 2: current.ranger.header.set_inventory(0U, model::ItemId{-1}, 0); break;
         case 3: current.ranger.roles[0U].head_id = -1; break;
         case 4: current.ranger.magics[1U].set_word(model::magic_word::attack_begin, -1); break;
@@ -496,6 +496,48 @@ void check_write_rejections(const model::RuntimeGameSnapshot& source, const Toml
     auto bad_time = metadata;
     bad_time.timestamp_utc = "2026-02-30T00:00:00Z";
     OL_CHECK(!encode_toml_snapshot(source, bad_time, context));
+}
+
+void check_mod_baseline_compat(const model::GameSnapshot& base, const TomlSnapshotContext& source_context) {
+    auto mod_snapshot = base;
+    // 模拟MOD基线：新增人物复制原模板但未改word 0的id，且部分可入队人物轻功超过100、生命成长超过10。
+    auto copied = mod_snapshot.ranger.roles[1U];
+    copied.set_word(model::role_word::id, 1);
+    mod_snapshot.ranger.roles.push_back(copied);
+    const auto appended_index = mod_snapshot.ranger.roles.size() - 1U;
+    mod_snapshot.ranger.roles[1U].set_word(model::role_word::speed, 150);
+    mod_snapshot.ranger.roles[2U].set_word(model::role_word::increased_life, 12);
+    const TomlSnapshotContext mod_context{
+        mod_snapshot.ranger, source_context.fingerprints, source_context.configuration};
+    auto runtime = model::decode_legacy_snapshot(
+        mod_snapshot, mod_context.configuration, &mod_context.baseline);
+    OL_CHECK(runtime.has_value());
+    if (!runtime.has_value()) {
+        return;
+    }
+    runtime->origin = model::SnapshotOrigin::new_game_plus;
+    runtime->ranger.roles[1U].ever_joined = true;
+    runtime->ranger.roles[2U].ever_joined = true;
+    runtime->ranger.roles[appended_index].ever_joined = true;
+    runtime->ranger.roles[appended_index].attack = 777;
+    runtime->ranger.header.set_team_member(1U, model::CharacterId{1});
+    runtime->ranger.header.set_team_member(2U, model::CharacterId{2});
+    runtime->ranger.header.set_team_member(3U, model::CharacterId{static_cast<std::int16_t>(appended_index)});
+    const TomlSaveMetadata metadata{TomlSaveKind::ordinary, SaveSlot::two, "2026-12-14T12:00:00Z"};
+    const auto encoded = encode_toml_snapshot(*runtime, metadata, mod_context);
+    OL_CHECK(encoded);
+    if (!encoded) {
+        std::cerr << encoded.detail << '\n';
+        return;
+    }
+    const auto decoded = decode_toml_snapshot(*encoded.document, metadata.kind, metadata.slot, mod_context);
+    OL_CHECK(decoded);
+    if (decoded) {
+        OL_CHECK(decoded.save->snapshot.ranger.roles[1U].speed == 150);
+        OL_CHECK(decoded.save->snapshot.ranger.roles[2U].increased_life == 12);
+        OL_CHECK(decoded.save->snapshot.ranger.roles[appended_index].id.value == 1);
+        OL_CHECK(decoded.save->snapshot.ranger.roles[appended_index].attack == 777);
+    }
 }
 
 }
@@ -536,6 +578,7 @@ int main() {
     check_domains(document, context);
     check_metadata_and_archives(document, context);
     check_write_rejections(*snapshot, context);
+    check_mod_baseline_compat(*baseline.snapshot, context);
     OL_CHECK(context.baseline == baseline_before && context.fingerprints == fingerprints_before);
     OL_CHECK(context.configuration == configuration_before);
     std::cout << "Malformed TOML rejection checks: " << rejection_checks << '\n';

@@ -764,7 +764,7 @@ std::string_view persistence_status_message(const PersistenceStatus status) noex
     case PersistenceStatus::invalid_scene_group_size:
         return "scene group size does not match its index";
     case PersistenceStatus::invalid_snapshot:
-        return "game data does not fit the original save format";
+        return "game data does not fit the save format";
     case PersistenceStatus::invalid_toml:
         return "NG+ save is damaged or incompatible; Legacy fallback was not used";
     case PersistenceStatus::incompatible_assets:
